@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Spirit Barrier 2.9 | Xmas & Cases</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- СТИЛИ (Основа из 2.7 + Новые) --- */
+        :root {
+            --primary: #f1c40f; --primary-dark: #d4ac0d;
+            --secondary: #e74c3c; --bg-dark: #121212;
+            --glass: rgba(20, 20, 25, 0.95);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --font-title: 'Cinzel', serif; --font-body: 'Lato', sans-serif;
+            --success: #2ecc71; --mana: #3498db;
+            /* Ранги */
+            --common: #b2bec3; --uncommon: #2ecc71; --rare: #3498db; 
+            --epic: #9b59b6; --legendary: #e67e22; --mythic: #ff0055;
+        }
+
+        body {
+            margin: 0; background: #000; color: #ecf0f1;
+            font-family: var(--font-body); overflow: hidden; user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Эффекты фона (Гирлянда и снег из 2.7) */
+        .garland {
+            position: fixed; top: 0; left: 0; width: 100%; height: 20px;
+            background: repeating-linear-gradient(90deg, #f00 0px, #f00 20px, #0f0 20px, #0f0 40px, #ff0 40px, #ff0 60px);
+            z-index: 9999; animation: garland 3s linear infinite; box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+        @keyframes garland { 0% { background-position: 0 0; } 100% { background-position: 60px 0; } }
+
+        .xmas-flake {
+            position: fixed; color: white; font-size: 20px; pointer-events: none;
+            animation: snow 10s linear infinite; z-index: 9998;
+        }
+        @keyframes snow { 0% { transform: translateY(-20px); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(100vh); opacity: 0; } }
+
+        .bg-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-size: cover; background-position: center;
+            transition: 0.5s; z-index: -2; filter: brightness(0.4);
+        }
+
+        #app {
+            display: flex; flex-direction: column; height: 100vh;
+            max-width: 600px; margin: 0 auto; position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8); backdrop-filter: blur(3px);
+        }
+
+        /* UI HEADER */
+        .top-bar {
+            padding: 10px; display: flex; justify-content: space-between; align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.95), rgba(0,0,0,0.5));
+            border-bottom: 1px solid var(--glass-border); z-index: 10;
+        }
+        .res-box { display: flex; gap: 5px; font-size: 0.8rem; overflow-x: auto; }
+        .res-pill {
+            background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 15px;
+            border: 1px solid #444; display: flex; align-items: center; gap: 4px; white-space: nowrap;
+        }
+        .res-img { width: 16px; height: 16px; object-fit: contain; }
+
+        #main-screen {
+            flex: 1; overflow-y: auto; padding: 15px; padding-bottom: 80px;
+            scrollbar-width: none;
+        }
+        
+        .card {
+            background: var(--glass); border: 1px solid var(--glass-border);
+            border-radius: 12px; padding: 12px; margin-bottom: 10px; position: relative;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+        /* ИЗОБРАЖЕНИЯ */
+        .game-img-wrap {
+            width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; overflow: hidden; position: relative;
+        }
+        .game-img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .game-img.loaded { display: block; }
+        .game-emoji { display: block; filter: drop-shadow(0 0 5px rgba(255,255,255,0.3)); }
+        .game-img.loaded + .game-emoji { display: none; }
+
+        /* ГЕРОИ */
+        .hero-card {
+            background: #2c3e50; border: 1px solid #444; border-radius: 8px;
+            padding: 8px; text-align: center; cursor: pointer; position: relative;
+        }
+        .hero-avatar { width: 60px; height: 60px; margin: 0 auto 5px; border-radius: 50%; border: 2px solid #555; overflow: hidden; background: #000; }
+        
+        /* Цвета рангов */
+        .rank-common { border-color: var(--common); color: var(--common); }
+        .rank-uncommon { border-color: var(--uncommon); color: var(--uncommon); }
+        .rank-rare { border-color: var(--rare); color: var(--rare); }
+        .rank-epic { border-color: var(--epic); color: var(--epic); box-shadow: 0 0 10px var(--epic); }
+        .rank-legendary { border-color: var(--legendary); color: var(--legendary); box-shadow: 0 0 15px var(--legendary); }
+        .rank-mythic { border-color: var(--mythic); color: var(--mythic); box-shadow: 0 0 20px var(--mythic); }
+
+        /* БОЙ */
+        .battle-field { display: flex; justify-content: space-between; align-items: center; padding: 20px 5px; }
+        .unit { width: 70px; height: 70px; position: relative; margin-bottom: 20px; transition: 0.3s; }
+        .unit-visual {
+            width: 100%; height: 100%; border-radius: 10px; border: 2px solid #fff;
+            overflow: hidden; background: #222; box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .hp-bar, .mana-bar { position: absolute; left: 0; width: 100%; height: 4px; background: #333; }
+        .hp-bar { bottom: -6px; border-radius: 2px; }
+        .hp-fill { height: 100%; background: var(--success); width: 100%; transition: width 0.3s; }
+        .mana-bar { bottom: -12px; border-radius: 2px; height: 3px; }
+        .mana-fill { height: 100%; background: var(--mana); width: 0%; transition: width 0.3s; }
+        
+        .skill-btn {
+            position: absolute; top: -30px; left: 50%; transform: translateX(-50%) scale(0);
+            background: linear-gradient(45deg, #3498db, #8e44ad); color: white;
+            border: 2px solid #fff; padding: 5px 10px; border-radius: 15px; font-weight: bold;
+            font-size: 0.7rem; cursor: pointer; z-index: 50; transition: 0.3s; pointer-events: none;
+        }
+        .skill-btn.ready { transform: translateX(-50%) scale(1); pointer-events: all; animation: pulse 1s infinite; }
+
+        /* РУЛЕТКА КЕЙСОВ (Новое) */
+        .roulette-container {
+            width: 100%; height: 70px; background: #111; border: 2px solid #f1c40f;
+            border-radius: 8px; overflow: hidden; position: relative; margin: 15px 0;
+        }
+        .roulette-strip {
+            display: flex; height: 100%; align-items: center; transition: transform 5s cubic-bezier(0.1, 0.9, 0.2, 1);
+        }
+        .roulette-item {
+            min-width: 70px; height: 60px; display: flex; justify-content: center; align-items: center;
+            border-right: 1px solid #333; font-size: 2rem;
+        }
+        .roulette-marker {
+            position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+            width: 3px; height: 100%; background: red; z-index: 5;
+        }
+
+        /* КНОПКИ */
+        .btn {
+            border: none; padding: 10px; width: 100%; border-radius: 6px; cursor: pointer;
+            font-weight: bold; text-transform: uppercase; color: #fff; margin-top: 5px;
+            font-family: var(--font-title);
+        }
+        .btn-green { background: linear-gradient(to right, #27ae60, #2ecc71); }
+        .btn-blue { background: linear-gradient(to right, #2980b9, #3498db); }
+        .btn-red { background: linear-gradient(to right, #c0392b, #e74c3c); }
+        .btn-gold { background: linear-gradient(to right, #d4ac0d, #f1c40f); color: #000; }
+        .btn-purple { background: linear-gradient(to right, #8e44ad, #9b59b6); }
+        .btn-xmas { background: linear-gradient(90deg, var(--xmas-red), var(--xmas-green), var(--xmas-gold)); }
+
+        /* НАВИГАЦИЯ */
+        .nav {
+            position: absolute; bottom: 0; width: 100%; height: 70px;
+            background: #111; border-top: 1px solid #333;
+            display: flex; justify-content: space-around;
+        }
+        .nav-btn { background: none; border: none; color: #666; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .nav-btn.active { color: var(--primary); transform: translateY(-3px); }
+        .nav-icon { font-size: 1.4rem; margin-bottom: 2px; }
+
+        /* MODAL */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 100; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: #2c3e50; padding: 20px; border-radius: 10px; width: 90%; max-width: 350px;
+            border: 1px solid var(--primary); max-height: 80vh; overflow-y: auto; text-align: center;
+        }
+
+        @keyframes pulse { 0%{transform: translateX(-50%) scale(1);} 50%{transform: translateX(-50%) scale(1.1);} 100%{transform: translateX(-50%) scale(1);} }
+        .anim-hit { animation: shake 0.3s; }
+        @keyframes shake { 0%,100%{transform:translate(0)} 25%{transform:translate(-5px)} 75%{transform:translate(5px)} }
+
+        /* ЁЛКА */
+        .xmas-tree-container { text-align: center; margin: 15px 0; }
+        .xmas-tree {
+            width: 150px; height: 200px; margin: 0 auto 10px;
+            background-size: contain; background-repeat: no-repeat;
+            background-position: center; position: relative;
+        }
+        .xmas-decoration {
+            position: absolute; width: 30px; height: 30px;
+            background-size: contain; animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+    </style>
+</head>
+<body>
+    <div id="garland" class="garland"></div>
+    <div id="snowflakes"></div>
+    
+    <div id="world-bg" class="bg-layer" style="background-image: url('img/bg/forest.png');"></div>
+
+    <div id="app">
+        <header class="top-bar">
+            <div class="res-box">
+                <div class="res-pill" onclick="ui.showSettings()">⚙️ Меню</div>
+                <div class="res-pill"><span id="r-gold">0</span> <img src="img/currency/gold.png" class="res-img" onerror="this.style.display='none'"></div>
+                <div class="res-pill"><span id="r-gems">0</span> <img src="img/currency/gem.png" class="res-img" onerror="this.style.display='none'"></div>
+                <div class="res-pill"><span id="r-energy">0</span> ⚡</div>
+                <div class="res-pill" style="color:#e74c3c"><span id="r-ornaments">0</span> 🎄</div>
+            </div>
+        </header>
+
+        <main id="main-screen"></main>
+
+        <nav class="nav">
+            <button class="nav-btn" onclick="game.nav('camp')"><div class="nav-icon">🗺️</div>Мир</button>
+            <button class="nav-btn" onclick="game.nav('heroes')"><div class="nav-icon">🛡️</div>Герои</button>
+            <button class="nav-btn" onclick="game.nav('cases')"><div class="nav-icon">📦</div>Кейсы</button>
+            <button class="nav-btn" onclick="game.nav('shop')"><div class="nav-icon">🛒</div>Маг.</button>
+            <button class="nav-btn" onclick="game.nav('xmas')"><div class="nav-icon">🎄</div>Ивент</button>
+        </nav>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <div style="text-align:right"><button onclick="ui.closeModal()" style="background:none;border:none;color:#fff;font-size:1.5rem">×</button></div>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. СНЕГ ---
+        function createSnow() {
+            const snow = document.getElementById('snowflakes');
+            const flakes = ['❄️', '⛄', '✨'];
+            for(let i = 0; i < 20; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'xmas-flake';
+                flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.animationDelay = Math.random() * 10 + 's';
+                flake.style.fontSize = (Math.random() * 15 + 10) + 'px';
+                snow.appendChild(flake);
+            }
+        }
+        createSnow();
+
+        // --- 2. ДАННЫЕ ---
+        // Хелпер для картинок с проверкой ошибок
+        const getImg = (name, folder, emoji) => {
+            return `
+            <div class="game-img-wrap">
+                <img src="img/${folder}/${name}.png" class="game-img" onload="this.classList.add('loaded')" onerror="this.style.display='none'">
+                <span class="game-emoji">${emoji}</span>
+            </div>`;
+        };
+
+        const HEROES = [
+            { id: 'h1', name: 'Арон', role: 'Танк', hp: 150, at: 10, skill: 'Щит', mp: 40, emoji: '🛡️', desc: 'Защищает', rank: 0 },
+            { id: 'h2', name: 'Лира', role: 'Маг', hp: 90, at: 25, skill: 'Огонь', mp: 50, emoji: '🔥', desc: 'Урон по всем', rank: 1 },
+            { id: 'h3', name: 'Зик', role: 'ДД', hp: 110, at: 20, skill: 'Тень', mp: 30, emoji: '🗡️', desc: 'Крит', rank: 1 },
+            { id: 'h4', name: 'Эльф', role: 'Хил', hp: 80, at: 15, skill: 'Лечение', mp: 60, emoji: '🌿', desc: 'Лечит', rank: 2 },
+            { id: 'h5', name: 'Гром', role: 'Маг', hp: 100, at: 30, skill: 'Молния', mp: 70, emoji: '⚡', desc: 'Шок', rank: 3 },
+            { id: 'h6', name: 'Санта', role: 'Саппорт', hp: 120, at: 18, skill: 'Подарки', mp: 45, emoji: '🎅', desc: 'Новогодний', rank: 4, xmas: true },
+            { id: 'h7', name: 'Тень', role: 'Ниндзя', hp: 95, at: 35, skill: 'Убийство', mp: 35, emoji: '👤', desc: 'Быстрый', rank: 3 },
+            { id: 'h8', name: 'Паладин', role: 'Танк', hp: 200, at: 15, skill: 'Святость', mp: 55, emoji: '✨', desc: 'Живучий', rank: 4 },
+            { id: 'h9', name: 'Демон', role: 'Босс', hp: 180, at: 45, skill: 'Армагеддон', mp: 90, emoji: '👿', desc: 'Мощный', rank: 5 }
+        ];
+
+        const RANKS = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+        const RANK_NAMES = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный', 'Мифический'];
+        const RANK_COLORS = ['#b2bec3', '#2ecc71', '#3498db', '#9b59b6', '#e67e22', '#ff0055'];
+        const RANK_MULT = [1, 1.2, 1.5, 2.0, 3.0, 5.0];
+
+        const ARMOR = [
+            { id: 'arm1', name: 'Кожаная', def: 10, cost: 500, rank: 0, emoji: '🧥' },
+            { id: 'arm2', name: 'Кольчуга', def: 20, cost: 1200, rank: 1, emoji: '⛓️' },
+            { id: 'arm3', name: 'Латы', def: 30, cost: 2000, rank: 2, emoji: '🦾' },
+            { id: 'arm4', name: 'Дракон', def: 50, cost: 5000, rank: 3, emoji: '🐉' }
+        ];
+
+        const WEAPONS = [
+            { id: 'wep1', name: 'Меч', atk: 5, cost: 500, rank: 0, emoji: '🔪' },
+            { id: 'wep2', name: 'Топор', atk: 15, cost: 1500, rank: 1, emoji: '🪓' },
+            { id: 'wep3', name: 'Лук', atk: 20, cost: 3000, rank: 2, emoji: '🏹' },
+            { id: 'wep4', name: 'Посох', atk: 35, cost: 8000, rank: 3, emoji: '🔮' }
+        ];
+
+        const PETS = [
+            { id: 'p1', name: 'Слайм', bonus: 'gold', val: 0.1, cost: 1000, cur: 'gold', emoji: '💧' },
+            { id: 'p2', name: 'Волчонок', bonus: 'atk', val: 0.05, cost: 500, cur: 'gems', emoji: '🐺' },
+            { id: 'p3', name: 'Феникс', bonus: 'hp', val: 0.1, cost: 1500, cur: 'gems', emoji: '🦅' },
+            { id: 'p4', name: 'Олень', bonus: 'energy', val: 0.2, cost: 2000, cur: 'gems', emoji: '🦌', xmas: true },
+            { id: 'p5', name: 'Дракон', bonus: 'all', val: 0.15, cost: 5000, cur: 'gems', emoji: '🐲' }
+        ];
+
+        const XMAS_ORNAMENTS = [
+            { id: 'orn1', name: 'Красный шар', bonus: 'gold', emoji: '🔴' },
+            { id: 'orn2', name: 'Синий шар', bonus: 'gems', emoji: '🔵' },
+            { id: 'orn3', name: 'Золотой шар', bonus: 'all', emoji: '🟡' },
+            { id: 'orn4', name: 'Звезда', bonus: 'hero', emoji: '⭐' },
+            { id: 'orn5', name: 'Конфета', bonus: 'energy', emoji: '🍬' }
+        ];
+
+        // --- 3. СОСТОЯНИЕ ---
+        let state = {
+            gold: 1000, gems: 50, energy: 50, ornaments: 5, stage: 1,
+            heroes: [{ id: 'h1', lvl: 1, rank: 0, shards: 0 }],
+            team: ['h1'],
+            inventory: { armor: [], weapons: [] },
+            pets: [], activePet: null,
+            xmas: { treeLevel: 1, ornaments: [], giftsCollected: 0, lastGiftTime: 0 }
+        };
+
+        const app = {
+            init: () => {
+                const save = localStorage.getItem('sb_29_save');
+                if (save) {
+                    try { 
+                        const loaded = JSON.parse(save);
+                        state = { ...state, ...loaded };
+                        // Миграция старых данных если нужно
+                        if(!state.heroes.find(h=>h.id==='h7')) console.log("New heroes loaded");
+                    } catch(e) {}
+                }
+                ui.updRes();
+                game.nav('camp');
+            },
+            save: () => {
+                localStorage.setItem('sb_29_save', JSON.stringify(state));
+                ui.updRes();
+            }
+        };
+
+        const ui = {
+            screen: document.getElementById('main-screen'),
+            updRes: () => {
+                document.getElementById('r-gold').innerText = Math.floor(state.gold);
+                document.getElementById('r-gems').innerText = state.gems;
+                document.getElementById('r-energy').innerText = state.energy;
+                document.getElementById('r-ornaments').innerText = state.ornaments;
+            },
+            modal: (html) => {
+                document.getElementById('modal-body').innerHTML = html;
+                document.getElementById('modal').style.display = 'flex';
+            },
+            closeModal: () => document.getElementById('modal').style.display = 'none',
+            showSettings: () => {
+                ui.modal(`
+                    <h3>⚙️ Меню 2.9</h3>
+                    <button class="btn btn-blue" onclick="window.open('https://t.me/Spirit_Barrier', '_blank')">📢 Канал @Spirit_Barrier</button>
+                    <button class="btn btn-green" onclick="game.nav('shop')"> Купить валюту</button>
+                    <button class="btn btn-red" onclick="if(confirm('Сбросить?')){localStorage.clear();location.reload()}">🗑️ Сброс</button>
+                    <div style="margin-top:10px; font-size:0.7rem; color:#aaa">В случае проблем с картинками проверьте папку img/</div>
+                `);
+            }
+        };
+
+        const game = {
+            getHeroStats: (hid) => {
+                const base = HEROES.find(h => h.id === hid);
+                const own = state.heroes.find(h => h.id === hid);
+                if (!own) return base;
+                const mult = (1 + own.lvl * 0.15) * RANK_MULT[own.rank];
+                let petBonus = 1;
+                if(state.activePet) {
+                    const p = PETS.find(x=>x.id===state.activePet);
+                    const pOwn = state.pets.find(x=>x.id===state.activePet);
+                    if(p && pOwn && (p.bonus==='atk'||p.bonus==='all')) petBonus += (p.val + pOwn.lvl*0.01);
+                }
+                return { ...base, ...own, maxHp: Math.floor(base.hp * mult), atk: Math.floor(base.at * mult * petBonus) };
+            },
+
+            // --- ПОКУПКИ И ДОНАТ ---
+            donatePopup: (packId) => {
+                let html = '';
+                if(packId === 'STARTER') {
+                    html = `
+                        <h3>🎁 Набор Новичка</h3>
+                        <p>Вы получите:</p>
+                        <ul style="text-align:left; font-size:0.9rem">
+                            <li>300 <img src="img/currency/gem.png" Кристаллов</li>
+                            <li>10,000 💰 Золота</li>
+                            <li>15 🎄 Игрушек</li>
+                            <li>🐺 Питомец Волк</li>
+                        </ul>
+                        <div style="background:#444; padding:10px; border-radius:5px; margin:10px 0">
+                            Цена: <b>25 ⭐ Telegram Stars</b>
+                        </div>
+                        <p style="font-size:0.8rem">Отправь подарок 25 звезд на <b>@A_Diopp_K</b> и напиши свой ID: <b>${Math.floor(Math.random()*9000)+1000}</b></p>
+                        <button class="btn btn-blue" onclick="window.open('https://t.me/A_Diopp_K')">✈️ Отправить Stars</button>
+                        <button class="btn btn-green" onclick="game.activatePack('STARTER')">✅ Я отправил (Тест)</button>
+                    `;
+                } else {
+                    html = `
+                        <h3> Покупка Валюты</h3>
+                        <p>Для покупки напишите на <b>@A_Diopp_K</b></p>
+                        <p>Укажите сумму и свой ID.</p>
+                        <button class="btn btn-blue" onclick="window.open('https://t.me/A_Diopp_K')">Написать продавцу</button>
+                    `;
+                }
+                ui.modal(html);
+            },
+
+            activatePack: (packId) => {
+                // Симуляция проверки
+                if(packId === 'STARTER') {
+                    state.gems += 300;
+                    state.gold += 10000;
+                    state.ornaments += 15;
+                    if(!state.pets.find(p=>p.id==='p2')) state.pets.push({id:'p2', lvl:1});
+                    app.save();
+                    alert("Набор активирован! (В реальной версии после проверки админом)");
+                    ui.closeModal();
+                }
+            },
+
+            buyItem: (arrName, idx) => {
+                const arr = arrName === 'armor' ? ARMOR : WEAPONS;
+                const item = arr[idx];
+                if(state.gold >= item.cost) {
+                    state.gold -= item.cost;
+                    state.inventory[arrName].push({id: item.id, lvl: 1});
+                    app.save();
+                    alert("Куплено!");
+                } else alert("Мало золота");
+            },
+
+            buyPet: (pid) => {
+                const p = PETS.find(x => x.id === pid);
+                const cur = p.cur;
+                if(state[cur] >= p.cost) {
+                    state[cur] -= p.cost;
+                    state.pets.push({id: pid, lvl: 1});
+                    app.save();
+                    game.nav('pets');
+                } else alert(`Нужно больше ${cur === 'gold' ? 'золота' : 'алмазов'}!`);
+            },
+
+            // --- КЕЙСЫ ---
+            openCase: (type) => {
+                const cost = type === 'elite' ? 100 : 1000;
+                const cur = type === 'elite' ? 'gems' : 'gold';
+                
+                if(state[cur] < cost) return alert(`Не хватает ${cur==='gems'?'алмазов':'золота'}!`);
+                state[cur] -= cost;
+                ui.updRes();
+
+                // Шансы
+                const pool = [];
+                HEROES.forEach(h => {
+                    if(type === 'elite' && h.rank >= 1) pool.push(h); // Элита: без обычных
+                    if(type === 'basic' && h.rank <= 2) pool.push(h); // База: без эпиков+
+                });
+                // Заполнение рулетки для визуала
+                let stripHtml = '';
+                for(let i=0; i<30; i++) {
+                    const rnd = pool[Math.floor(Math.random()*pool.length)];
+                    stripHtml += `<div class="roulette-item" style="color:${RANK_COLORS[rnd.rank]}">${rnd.emoji}</div>`;
+                }
+
+                ui.modal(`
+                    <h3>Открытие кейса...</h3>
+                    <div class="roulette-container">
+                        <div class="roulette-marker"></div>
+                        <div class="roulette-strip" id="r-strip">${stripHtml}</div>
+                    </div>
+                `);
+
+                // Анимация
+                setTimeout(() => {
+                    document.getElementById('r-strip').style.transform = 'translateX(-1200px)';
+                }, 100);
+
+                // Результат
+                const winner = pool[Math.floor(Math.random()*pool.length)];
+                setTimeout(() => {
+                    const exist = state.heroes.find(h => h.id === winner.id);
+                    let msg = "";
+                    if(exist) {
+                        exist.shards = (exist.shards||0) + 10;
+                        msg = "Герой уже есть. +10 осколков.";
+                    } else {
+                        state.heroes.push({ id: winner.id, lvl: 1, rank: winner.rank, shards: 0 });
+                        msg = "Новый герой!";
+                    }
+                    app.save();
+                    ui.modal(`
+                        <h2>${winner.emoji}</h2>
+                        <h3 style="color:${RANK_COLORS[winner.rank]}">${winner.name}</h3>
+                        <p>${msg}</p>
+                        <button class="btn btn-green" onclick="ui.closeModal()">OK</button>
+                    `);
+                }, 5200);
+            },
+
+            // --- НОВОГОДНИЙ ИВЕНТ (Логика 2.7) ---
+            addOrnament: (oid) => {
+                if(state.ornaments > 0) {
+                    state.ornaments--;
+                    state.xmas.ornaments.push(oid);
+                    if(state.xmas.ornaments.length >= state.xmas.treeLevel * 5) {
+                        state.xmas.treeLevel++;
+                        state.xmas.ornaments = [];
+                        alert("Ёлка выросла!");
+                    }
+                    app.save();
+                    game.nav('xmas');
+                } else alert("Нет игрушек!");
+            },
+            
+            collectGift: () => {
+                const now = Date.now();
+                if(now - state.xmas.lastGiftTime > 24*3600*1000 || state.xmas.lastGiftTime === 0) {
+                    const rew = state.xmas.treeLevel * 100;
+                    state.gold += rew;
+                    state.xmas.lastGiftTime = now;
+                    app.save();
+                    alert(`Подарок: ${rew} золота!`);
+                    game.nav('xmas');
+                } else alert("Подарок раз в 24 часа!");
+            },
+
+            nav: (route) => {
+                battle.active = false; // Остановить бой при переходе
+                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                // Простая подсветка
+                const map = {'camp':0, 'heroes':1, 'cases':2, 'shop':3, 'xmas':4};
+                if(map[route]!==undefined) document.querySelectorAll('.nav-btn')[map[route]].classList.add('active');
+
+                if(screens[route]) screens[route]();
+            }
+        };
+
+        // --- ЭКРАНЫ ---
+        const screens = {
+            camp: () => {
+                ui.screen.innerHTML = `<h2>🗺️ Карта</h2>`;
+                const locs = [
+                    {n:'Лес', p:50, bg:'forest'}, {n:'Пещеры', p:200, bg:'cave'}, 
+                    {n:'Вулкан', p:500, bg:'volcano'}, {n:'Небеса', p:2000, bg:'sky'},
+                    {n:'Деревня Санты', p:1000, bg:'xmas-bg', boss:true}
+                ];
+                locs.forEach((l, i) => {
+                    const locked = i+1 > state.stage;
+                    ui.screen.innerHTML += `
+                        <div class="card" style="display:flex; justify-content:space-between; align-items:center; opacity:${locked?0.6:1}">
+                            <div><b>${i+1}. ${l.n}</b> ${l.boss?'👑':''}</div>
+                            <button class="btn btn-green" style="width:auto" onclick="${locked?'':'battle.start('+i+','+l.p+',\''+l.bg+'\')'}">
+                                ${locked?'🔒':'В БОЙ'}
+                            </button>
+                        </div>`;
+                });
+            },
+
+            heroes: () => {
+                ui.screen.innerHTML = `<h2>🛡️ Герои</h2><div class="grid-3" id="h-grid"></div>`;
+                const grid = document.getElementById('h-grid');
+                HEROES.forEach(base => {
+                    const my = state.heroes.find(h => h.id === base.id);
+                    const div = document.createElement('div');
+                    div.className = `hero-card rank-${RANKS[base.rank]}`;
+                    if(!my) div.style.filter = 'grayscale(1) brightness(0.5)';
+                    
+                    div.onclick = () => {
+                        if(!my) return alert("Нужно выбить в кейсах!");
+                        const inTeam = state.team.includes(base.id);
+                        ui.modal(`
+                            <h2>${base.name}</h2>
+                            <p>Ур. ${my.lvl} | ${base.role}</p>
+                            <button class="btn btn-gold" onclick="if(state.gold>=100){state.gold-=100;my.lvl++;app.save();ui.closeModal();game.nav('heroes')}">Lvl UP (100💰)</button>
+                            <button class="btn ${inTeam?'btn-red':'btn-blue'}" onclick="
+                                if(${inTeam}) state.team=state.team.filter(x=>x!=='${base.id}');
+                                else if(state.team.length<3) state.team.push('${base.id}');
+                                else alert('Максимум 3');
+                                app.save(); ui.closeModal();
+                            ">${inTeam?'Убрать':'В команду'}</button>
+                        `);
+                    };
+
+                    div.innerHTML = `
+                        <div class="hero-avatar rank-${RANKS[base.rank]}">${getImg(base.id, 'heroes', base.emoji)}</div>
+                        <div style="font-size:0.8rem">${base.name}</div>
+                        <div style="font-size:0.7rem">${my ? 'Lvl '+my.lvl : '🔒'}</div>
+                    `;
+                    grid.appendChild(div);
+                });
+            },
+
+            cases: () => {
+                ui.screen.innerHTML = `
+                    <h2>🎁 Кейсы</h2>
+                    <div class="card" style="text-align:center">
+                        <h3 style="color:#b2bec3">Обычный Кейс</h3>
+                        <p>Шанс на простых героев</p>
+                        <div style="font-size:3rem">🥡</div>
+                        <button class="btn btn-green" onclick="game.openCase('basic')">Открыть (1000 💰)</button>
+                    </div>
+                    <div class="card" style="text-align:center; border-color:#f1c40f">
+                        <h3 style="color:#f1c40f">Элитный Кейс</h3>
+                        <p>Только редкие и выше!</p>
+                        <div style="font-size:3rem">👑</div>
+                        <button class="btn btn-gold" onclick="game.openCase('elite')">Открыть (100 💎)</button>
+                    </div>
+                `;
+            },
+
+            shop: () => {
+                ui.screen.innerHTML = `
+                    <h2>🛒 Магазин</h2>
+                    
+                    <div class="card" style="border:2px solid gold; background:linear-gradient(45deg, #2c3e50, #4a3b10)">
+                        <h3>🎁 Набор Новичка</h3>
+                        <div style="display:flex; gap:10px; align-items:center">
+                            <div style="font-size:2.5rem">🐺</div>
+                            <div style="font-size:0.8rem">300💎 + 10к💰 + Волк + 15🎄</div>
+                        </div>
+                        <button class="btn btn-gold" onclick="game.donatePopup('STARTER')">25 ⭐ Stars</button>
+                    </div>
+
+                    <h3>💰 За Золото</h3>
+                    <div class="grid-2">
+                        ${ARMOR.map((a,i) => `
+                            <div class="card" style="text-align:center">
+                                <div>${a.emoji} ${a.name}</div>
+                                <button class="btn btn-green" onclick="game.buyItem('armor', ${i})">${a.cost}💰</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    
+                    <h3>💎 За Кристаллы</h3>
+                    <div class="card">
+                        <p>Нужно больше кристаллов?</p>
+                        <button class="btn btn-blue" onclick="game.donatePopup('GEMS')">Купить у @A_Diopp_K</button>
+                    </div>
+                `;
+            },
+
+            pets: () => {
+                ui.screen.innerHTML = `<h2>🐾 Питомцы</h2>`;
+                PETS.forEach(p => {
+                    const own = state.pets.find(x => x.id === p.id);
+                    const act = state.activePet === p.id;
+                    ui.screen.innerHTML += `
+                        <div class="card" style="display:flex; gap:10px; align-items:center">
+                            <div style="font-size:2rem">${p.emoji}</div>
+                            <div style="flex:1">
+                                <b>${p.name}</b> (${p.cur==='gold'?'💰':'💎'})<br>
+                                <span style="font-size:0.8rem;color:#aaa">+${p.val*100}% ${p.bonus}</span>
+                            </div>
+                            <div>${own 
+                                ? `<button class="btn ${act?'btn-green':'btn-blue'}" onclick="state.activePet='${p.id}';app.save();game.nav('pets')">${act?'Актив':'Взять'}</button>` 
+                                : `<button class="btn btn-gold" onclick="game.buyPet('${p.id}')">${p.cost}</button>`}
+                            </div>
+                        </div>`;
+                });
+            },
+
+            xmas: () => {
+                ui.screen.innerHTML = `
+                    <h2>🎄 Ивент</h2>
+                    <div class="xmas-tree-container">
+                        <div class="xmas-tree" style="background-image:url('img/xmas/tree${Math.min(3, state.xmas.treeLevel)}.png')">
+                            <!-- Игрушки рендерятся тут -->
+                        </div>
+                        <p>Уровень Ёлки: ${state.xmas.treeLevel}</p>
+                        <button class="btn btn-xmas" onclick="game.collectGift()">🎁 Подарок (24ч)</button>
+                    </div>
+                    <h3>Украшения (${state.ornaments} шт)</h3>
+                    <div class="grid-4">
+                        ${XMAS_ORNAMENTS.map(o => `
+                            <div class="card" style="text-align:center; padding:5px" onclick="game.addOrnament('${o.id}')">
+                                <div style="font-size:1.5rem">${o.emoji}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                // Отрисовка игрушек на ёлке
+                const t = document.querySelector('.xmas-tree');
+                state.xmas.ornaments.forEach((oid, i) => {
+                    const o = XMAS_ORNAMENTS.find(x => x.id === oid);
+                    if(o) {
+                        const d = document.createElement('div');
+                        d.className = 'xmas-decoration';
+                        d.textContent = o.emoji;
+                        d.style.left = (20 + (i%4)*30) + 'px';
+                        d.style.top = (30 + Math.floor(i/4)*40) + 'px';
+                        t.appendChild(d);
+                    }
+                });
+            }
+        };
+
+        // --- БОЙ ---
+        const battle = {
+            active: false,
+            units: [],
+            start: (lIdx, pwr, bg) => {
+                if(state.team.length === 0) return alert("Выберите героев!");
+                document.getElementById('world-bg').style.backgroundImage = `url('img/bg/${bg}.png')`;
+                battle.active = true;
+                
+                // Создаем юнитов
+                battle.units = [];
+                state.team.forEach((hid, i) => {
+                    const st = game.getHeroStats(hid);
+                    battle.units.push({...st, uid:'p'+i, team:'player', curHp:st.maxHp, curMp:0, maxMp:st.mp});
+                });
+                const eCount = lIdx === 4 ? 1 : 3;
+                for(let i=0; i<eCount; i++) {
+                    battle.units.push({
+                        uid:'e'+i, team:'enemy', name:'Враг', maxHp:pwr, curHp:pwr,
+                        atk:pwr*0.1, curMp:0, maxMp:100, emoji: lIdx===4?'⛄':'👾',
+                        boss: lIdx===4, id: lIdx===4?'snowman':'mob'+(i%2+1)
+                    });
+                }
+                
+                ui.screen.innerHTML = `
+                    <h2 style="color:#e74c3c">БОЙ!</h2>
+                    <div class="battle-field">
+                        <div id="side-p"></div> <div id="side-e" style="text-align:right"></div>
+                    </div>`;
+                battle.loop();
+            },
+            
+            render: () => {
+                if(!battle.active) return;
+                const draw = (side) => battle.units.filter(u=>u.team===side).map(u => {
+                    if(u.curHp<=0) return '';
+                    const skill = side==='player' && u.curMp>=u.maxMp ? `<button class="skill-btn ready" onclick="battle.skill('${u.uid}')">SKILL</button>` : '';
+                    return `
+                    <div class="unit">
+                        ${skill}
+                        <div class="unit-visual" id="v-${u.uid}">
+                            ${getImg(u.id, side==='player'?'heroes':'enemies', u.emoji)}
+                        </div>
+                        <div class="hp-bar"><div class="hp-fill" style="width:${(u.curHp/u.maxHp)*100}%"></div></div>
+                        ${side==='player' ? `<div class="mana-bar"><div class="mana-fill" style="width:${(u.curMp/u.maxMp)*100}%"></div></div>` : ''}
+                    </div>`;
+                }).join('');
+                
+                document.getElementById('side-p').innerHTML = draw('player');
+                document.getElementById('side-e').innerHTML = draw('enemy');
+            },
+
+            skill: (uid) => {
+                const u = battle.units.find(x=>x.uid===uid);
+                if(u) {
+                    u.curMp = 0;
+                    battle.units.filter(e=>e.team==='enemy' && e.curHp>0).forEach(e => {
+                        e.curHp -= u.atk * 2;
+                        battle.anim(e.uid);
+                    });
+                    battle.render();
+                }
+            },
+            
+            anim: (uid) => {
+                const el = document.getElementById('v-'+uid);
+                if(el) { el.classList.add('anim-hit'); setTimeout(()=>el.classList.remove('anim-hit'), 300); }
+            },
+
+            loop: async () => {
+                while(battle.active) {
+                    battle.render();
+                    await new Promise(r => setTimeout(r, 1000));
+                    if(!battle.active) break;
+                    
+                    // Ход
+                    battle.units.forEach(u => {
+                        if(u.curHp<=0) return;
+                        if(u.curMp<u.maxMp) u.curMp+=15;
+                        const targets = battle.units.filter(t=>t.team!==u.team && t.curHp>0);
+                        if(targets.length > 0) {
+                            const t = targets[Math.floor(Math.random()*targets.length)];
+                            t.curHp -= u.atk;
+                            battle.anim(t.uid);
+                        }
+                    });
+                    
+                    // Проверка конца
+                    if(!battle.units.some(u=>u.team==='player' && u.curHp>0)) {
+                        battle.active = false; alert("Поражение..."); game.nav('camp');
+                    } else if(!battle.units.some(u=>u.team==='enemy' && u.curHp>0)) {
+                        battle.active = false; 
+                        state.gold += 150; 
+                        if(state.stage < 5) state.stage++; // Простой прогресс
+                        app.save();
+                        alert("Победа! +150 💰"); game.nav('camp');
+                    }
+                }
+            }
+        };
+
+        app.init();
+    </script>
+</body>
+</html>
